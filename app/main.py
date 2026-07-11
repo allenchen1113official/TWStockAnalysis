@@ -47,8 +47,10 @@ async def score(code: str):
 
 @app.get("/api/rankings")
 async def rankings(market: str = Query("all", pattern="^(all|twse|tpex)$"),
-                   top: int = Query(30, ge=5, le=100)):
-    return await engine.rankings(market, top)
+                   top: int = Query(30, ge=5, le=100),
+                   by: str = Query("value", pattern="^(value|mcap)$")):
+    """by=value 依成交值取前 top 檔；by=mcap 依市值取上市前100／上櫃前50（忽略 top）。"""
+    return await engine.rankings(market, top, by)
 
 
 @app.get("/api/kline/{code}")
