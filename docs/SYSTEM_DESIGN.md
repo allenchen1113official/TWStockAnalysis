@@ -95,6 +95,9 @@
 | GET `/api/kline/{code}` | 歷史K線+MA/KD/MACD/RSI | months(預設4) |
 | GET `/api/rankings` | 排行榜完整評分（by=value 依成交值取前 top 檔；by=mcap 依市值取上市前100／上櫃前50，忽略 top，市值=已發行普通股數×收盤價） | market=all/twse/tpex, top(預設30), by=value/mcap |
 | GET `/api/methodology` | 評分方法與權重定義 | — |
+| GET `/api/snapshots` | 每日市值榜快照日期清單 | — |
+| GET `/api/snapshots/{date}` | 單日市值榜快照（date=latest 取最新） | date=YYYY-MM-DD/latest |
+| POST `/api/snapshots/generate` | 立即產生今日市值榜快照 | — |
 | GET `/` | 前端網頁（靜態） | — |
 
 `/api/score/{code}` 回應範例（節錄）：
@@ -119,6 +122,8 @@
 - **容錯**：任一子指標資料不足 → 中性分 + `note: 資料不足`；整體服務不中斷。
 - **假日處理**：法人/融資資料以「往回最多 12 個日曆日湊滿 5 個交易日」策略取得。
 - **時區/日期**：民國年（ROC）與西元轉換集中於 `datasources/util`。
+- **每日排程**：`scheduler.py` 以 asyncio 常駐迴圈於每個交易日（週一至週五）18:00 台北時間產生市值榜快照（上市前100＋上櫃前50 完整評分），存 `data/snapshots/YYYY-MM-DD.json`；啟動補跑、失敗一小時後重試、國定假日快照沿用最近交易日行情（公開 API 假日回前一交易日資料）。
+- **RWD**：前端以 CSS media query（800px／520px 斷點）支援桌機、平板、手機瀏覽。
 
 ## 7. 測試策略
 

@@ -1,18 +1,29 @@
-"""FastAPI 主程式：REST API + 前端靜態頁面。"""
+"""FastAPI 主程式：REST API + 前端靜態頁面 + 每日排程。"""
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi import Path as FPath
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import scheduler
 from .datasources import tpex, twse
 from .indicators import kd, macd, rsi, sma
 from .scoring import engine
 
-app = FastAPI(title="台股四面向評分分析", version="1.0.0")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    task = asyncio.create_task(scheduler.scheduler_loop())
+    yield
+    task.cancel()
+
+
+app = FastAPI(title="台股四面向評分分析", version="1.1.0", lifespan=lifespan)
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -51,6 +62,32 @@ async def rankings(market: str = Query("all", pattern="^(all|twse|tpex)$"),
                    by: str = Query("value", pattern="^(value|mcap)$")):
     """by=value 依成交值取前 top 檔；by=mcap 依市值取上市前100／上櫃前50（忽略 top）。"""
     return await engine.rankings(market, top, by)
+
+
+@app.get("/api/snapshots")
+async def snapshots():
+    """每日市值排行快照日期清單（新到舊）。"""
+    return {"dates": scheduler.list_snapshot_dates(),
+            "schedule": "每個交易日（週一至週五）18:00 台北時間自動產生"}
+
+
+@app.get("/api/snapshots/{date}")
+async def snapshot(date: str = FPath(..., pattern=r"^(latest|\d{4}-\d{2}-\d{2})$")):
+    """單日快照；date=latest 取最新。"""
+    snap = scheduler.load_snapshot(date)
+    if snap is None:
+        raise HTTPException(404, "尚無該日快照（每個交易日 18:00 自動產生）")
+    return snap
+
+
+@app.post("/api/snapshots/generate")
+async def snapshot_generate():
+    """立即產生今日市值排行快照（首次需數分鐘）。"""
+    snap = await scheduler.generate_snapshot()
+    if snap is None:
+        raise HTTPException(503, "資料源暫時無法取得，請稍後再試")
+    return {"date": snap["date"], "generated_at": snap["generated_at"],
+            "count": snap["count"]}
 
 
 @app.get("/api/kline/{code}")

@@ -11,11 +11,12 @@ document.querySelectorAll(".tab").forEach((b) => {
     b.classList.add("active");
     $("#" + b.dataset.tab).classList.add("active");
     if (b.dataset.tab === "method") loadMethod();
+    if (b.dataset.tab === "daily") initDaily();
   };
 });
 
-async function api(path) {
-  const r = await fetch(path);
+async function api(path, opts) {
+  const r = await fetch(path, opts);
   if (!r.ok) {
     let msg = "HTTP " + r.status;
     try { msg = (await r.json()).detail || msg; } catch (e) {}
@@ -157,6 +158,84 @@ function renderRanking() {
 }
 document.querySelectorAll("#rk-table th.sortable").forEach((th) => {
   th.onclick = () => { rkData.sort((a, b) => (b[th.dataset.k] ?? -1) - (a[th.dataset.k] ?? -1)); renderRanking(); };
+});
+
+/* ---------- 每日市值榜（排程快照） ---------- */
+let dlRows = [], dlSortKey = "mcap";
+$("#dl-date").onchange = () => loadDaily($("#dl-date").value);
+$("#dl-market").onchange = renderDaily;
+$("#btn-dl-gen").onclick = generateDaily;
+async function initDaily() {
+  try {
+    const d = await api("/api/snapshots");
+    const sel = $("#dl-date");
+    sel.innerHTML = d.dates.map((x) => `<option>${x}</option>`).join("");
+    if (d.dates.length) {
+      $("#dl-empty").classList.add("hidden");
+      loadDaily(d.dates[0]);
+    } else {
+      $("#dl-empty").classList.remove("hidden");
+      $("#dl-table").classList.add("hidden");
+      $("#dl-meta").textContent = "";
+    }
+  } catch (e) { showErr("#dl-error", e); }
+}
+async function loadDaily(date) {
+  if (!date) return;
+  $("#dl-loading").classList.remove("hidden");
+  $("#dl-error").classList.add("hidden");
+  try {
+    const s = await api("/api/snapshots/" + date);
+    dlRows = s.rows;
+    $("#dl-meta").textContent = `快照日期 ${s.date}｜產生時間 ${s.generated_at}｜共 ${s.count} 檔（上市市值前100＋上櫃前50）`;
+    renderDaily();
+  } catch (e) { showErr("#dl-error", e); }
+  finally { $("#dl-loading").classList.add("hidden"); }
+}
+async function generateDaily() {
+  $("#dl-loading").classList.remove("hidden");
+  $("#dl-loading").textContent = "分析計算中（150 檔完整評分，首次需數分鐘）…";
+  $("#dl-error").classList.add("hidden");
+  $("#btn-dl-gen").disabled = true;
+  try {
+    await api("/api/snapshots/generate", { method: "POST" });
+    await initDaily();
+  } catch (e) { showErr("#dl-error", e); }
+  finally {
+    $("#dl-loading").classList.add("hidden");
+    $("#dl-loading").textContent = "快照載入中…";
+    $("#btn-dl-gen").disabled = false;
+  }
+}
+function renderDaily() {
+  const mk = $("#dl-market").value;
+  const rows = dlRows
+    .filter((r) => mk === "all" || r.market === mk)
+    .slice()
+    .sort((a, b) => (b[dlSortKey] ?? -1) - (a[dlSortKey] ?? -1));
+  const tb = $("#dl-table tbody");
+  tb.innerHTML = rows.map((r, i) => {
+    const chg = r.change ?? 0;
+    return `<tr data-code="${r.code}">
+      <td>${i + 1}</td><td>${r.code}</td><td>${r.name}</td>
+      <td>${r.market === "twse" ? "上市" : "上櫃"}</td>
+      <td>${r.close ?? "—"}</td>
+      <td class="${chg >= 0 ? "chg-up" : "chg-down"}">${chg >= 0 ? "+" : ""}${chg}</td>
+      <td>${r.mcap != null ? Math.round(r.mcap / 1e8).toLocaleString() : "—"}</td>
+      <td><b>${r.total}</b></td>
+      <td>${r.fundamental}</td><td>${r.technical}</td><td>${r.chips}</td><td>${r.sentiment}</td>
+      <td><span class="pill ${RATING_CLASS[r.rating] || "neutral"}">${r.rating}</span></td>
+    </tr>`;
+  }).join("");
+  $("#dl-table").classList.remove("hidden");
+  tb.querySelectorAll("tr").forEach((tr) => tr.onclick = () => {
+    document.querySelector('[data-tab="dashboard"]').click();
+    $("#q").value = tr.dataset.code;
+    analyze(tr.dataset.code);
+  });
+}
+document.querySelectorAll("#dl-table th.sortable").forEach((th) => {
+  th.onclick = () => { dlSortKey = th.dataset.k; renderDaily(); };
 });
 
 /* ---------- K線 ---------- */
