@@ -52,12 +52,18 @@ def mock_sources(monkeypatch):
     async def index_hist():
         return [20000 + i * 10 for i in range(60)]
 
+    async def shares():
+        return {"2330": {"shares": 25_930_000_000},
+                "2317": {"shares": 13_860_000_000},
+                "5483": {"shares": 586_000_000}}
+
     for mod in (twse, tpex):
         monkeypatch.setattr(mod, "fetch_valuations", vals)
         monkeypatch.setattr(mod, "fetch_insti_recent", insti)
         monkeypatch.setattr(mod, "fetch_margin_recent", margin)
         monkeypatch.setattr(mod, "fetch_monthly_revenue", revenue)
         monkeypatch.setattr(mod, "fetch_stock_history", hist)
+        monkeypatch.setattr(mod, "fetch_shares_outstanding", shares)
     monkeypatch.setattr(twse, "fetch_daily_all", twse_daily)
     monkeypatch.setattr(tpex, "fetch_daily_all", tpex_daily)
     monkeypatch.setattr(twse, "fetch_index_history", index_hist)
@@ -123,6 +129,54 @@ def test_rankings_sorted_and_slim():
 def test_rankings_market_filter():
     rows = client.get("/api/rankings", params={"market": "tpex", "top": 10}).json()
     assert all(x["market"] == "tpex" for x in rows)
+
+
+def test_rankings_value_mode_has_no_mcap():
+    rows = client.get("/api/rankings", params={"market": "twse", "top": 10}).json()
+    assert all(x["mcap"] is None for x in rows)
+
+
+def test_rankings_mcap_mode_includes_mcap_and_sorted():
+    r = client.get("/api/rankings", params={"market": "all", "by": "mcap"})
+    assert r.status_code == 200
+    rows = r.json()
+    assert len(rows) == 3
+    assert all(x["mcap"] is not None for x in rows)
+    totals = [x["total"] for x in rows]
+    assert totals == sorted(totals, reverse=True)
+
+
+def test_rankings_mcap_market_filter_and_value():
+    rows = client.get("/api/rankings", params={"market": "tpex", "by": "mcap"}).json()
+    assert [x["code"] for x in rows] == ["5483"]
+    assert rows[0]["mcap"] == pytest.approx(586_000_000 * 204)
+
+
+def test_rankings_mcap_quota_twse_top100(monkeypatch):
+    """上市依市值僅取前 100 大：120 檔中市值最小的 20 檔應被排除。"""
+    daily = {str(c): {"code": str(c), "name": f"股{c}", "market": "twse",
+                      "open": 10, "high": 10.2, "low": 9.8, "close": 10.0,
+                      "change": 0.1, "volume": 1_000_000, "value": 1e7}
+             for c in range(1000, 1120)}
+    shares = {str(c): {"shares": (c - 999) * 1e6} for c in range(1000, 1120)}
+
+    async def d():
+        return daily
+
+    async def s():
+        return shares
+
+    monkeypatch.setattr(twse, "fetch_daily_all", d)
+    monkeypatch.setattr(twse, "fetch_shares_outstanding", s)
+    rows = client.get("/api/rankings", params={"market": "twse", "by": "mcap"}).json()
+    assert len(rows) == 100
+    codes = {x["code"] for x in rows}
+    assert "1119" in codes and "1020" in codes  # 市值前 100 名保留
+    assert codes.isdisjoint({str(c) for c in range(1000, 1020)})  # 最小 20 檔排除
+
+
+def test_rankings_invalid_by_rejected():
+    assert client.get("/api/rankings", params={"by": "foo"}).status_code == 422
 
 
 def test_kline_payload():

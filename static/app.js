@@ -116,12 +116,19 @@ function renderDashboard(d) {
 /* ---------- 排行榜 ---------- */
 let rkData = [];
 $("#btn-rank").onclick = loadRanking;
+$("#rk-by").onchange = () => {
+  const mcap = $("#rk-by").value === "mcap";
+  $("#rk-top").disabled = mcap;
+  $("#rk-hint").textContent = mcap
+    ? "依市值取上市前 100 大＋上櫃前 50 大完整評分（市值 = 已發行股數 × 收盤價），首次計算需數分鐘（之後有快取）"
+    : "依當日成交值取前 N 檔活躍股完整評分，首次計算需 1–3 分鐘（之後有快取）";
+};
 async function loadRanking() {
   $("#rk-loading").classList.remove("hidden");
   $("#rk-error").classList.add("hidden");
   $("#rk-table").classList.add("hidden");
   try {
-    rkData = await api(`/api/rankings?market=${$("#rk-market").value}&top=${$("#rk-top").value}`);
+    rkData = await api(`/api/rankings?market=${$("#rk-market").value}&top=${$("#rk-top").value}&by=${$("#rk-by").value}`);
     renderRanking();
   } catch (e) { showErr("#rk-error", e); }
   finally { $("#rk-loading").classList.add("hidden"); }
@@ -135,6 +142,7 @@ function renderRanking() {
       <td>${r.market === "twse" ? "上市" : "上櫃"}</td>
       <td>${r.close ?? "—"}</td>
       <td class="${chg >= 0 ? "chg-up" : "chg-down"}">${chg >= 0 ? "+" : ""}${chg}</td>
+      <td>${r.mcap != null ? Math.round(r.mcap / 1e8).toLocaleString() : "—"}</td>
       <td><b>${r.total}</b></td>
       <td>${r.fundamental}</td><td>${r.technical}</td><td>${r.chips}</td><td>${r.sentiment}</td>
       <td><span class="pill ${RATING_CLASS[r.rating] || "neutral"}">${r.rating}</span></td>
@@ -148,7 +156,7 @@ function renderRanking() {
   });
 }
 document.querySelectorAll("#rk-table th.sortable").forEach((th) => {
-  th.onclick = () => { rkData.sort((a, b) => b[th.dataset.k] - a[th.dataset.k]); renderRanking(); };
+  th.onclick = () => { rkData.sort((a, b) => (b[th.dataset.k] ?? -1) - (a[th.dataset.k] ?? -1)); renderRanking(); };
 });
 
 /* ---------- K線 ---------- */

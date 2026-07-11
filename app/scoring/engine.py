@@ -69,22 +69,49 @@ async def score_stock(code: str) -> Optional[dict]:
     }
 
 
-async def rankings(market: str = "all", top: int = 30) -> list[dict]:
-    """依成交值取前 top 檔活躍股，計算完整評分並依總分排序。"""
-    key = f"rankings:{market}:{top}"
+# 市值排行固定額度：上市前 100 大、上櫃前 50 大
+MCAP_TOP = {"twse": 100, "tpex": 50}
+
+
+async def _mcap_universe(market: str) -> list[dict]:
+    """依市值（已發行普通股數 × 收盤價）取上市前 100／上櫃前 50 檔。"""
+    universe: list[dict] = []
+    for mk, ds in (("twse", twse), ("tpex", tpex)):
+        if market not in ("all", mk):
+            continue
+        daily, shares = await asyncio.gather(ds.fetch_daily_all(),
+                                             ds.fetch_shares_outstanding())
+        rows = []
+        for s in daily.values():
+            sh = (shares.get(s["code"]) or {}).get("shares")
+            if sh and s.get("close") and len(s["code"]) == 4:
+                rows.append({**s, "mcap": sh * s["close"]})
+        rows.sort(key=lambda s: s["mcap"], reverse=True)
+        universe += rows[:MCAP_TOP[mk]]
+    return universe
+
+
+async def rankings(market: str = "all", top: int = 30, by: str = "value") -> list[dict]:
+    """排行榜：by=value 依成交值取前 top 檔活躍股；
+    by=mcap 依市值取上市前 100／上櫃前 50 檔（忽略 top）。
+    完整評分後依總分排序。"""
+    key = f"rankings:{by}:{market}:{top}"
     hit = cache.get(key, 3600)
     if hit is not None:
         return hit
 
-    pools = []
-    if market in ("all", "twse"):
-        pools.append(await twse.fetch_daily_all())
-    if market in ("all", "tpex"):
-        pools.append(await tpex.fetch_daily_all())
-    stocks = [s for p in pools for s in p.values()
-              if s.get("value") and s.get("close") and len(s["code"]) == 4]
-    stocks.sort(key=lambda s: s["value"], reverse=True)
-    universe = stocks[:top]
+    if by == "mcap":
+        universe = await _mcap_universe(market)
+    else:
+        pools = []
+        if market in ("all", "twse"):
+            pools.append(await twse.fetch_daily_all())
+        if market in ("all", "tpex"):
+            pools.append(await tpex.fetch_daily_all())
+        stocks = [s for p in pools for s in p.values()
+                  if s.get("value") and s.get("close") and len(s["code"]) == 4]
+        stocks.sort(key=lambda s: s["value"], reverse=True)
+        universe = stocks[:top]
 
     async def _one(s: dict) -> Optional[dict]:
         async with _SEM:
@@ -94,10 +121,12 @@ async def rankings(market: str = "all", top: int = 30) -> list[dict]:
                 return None
 
     results = [r for r in await asyncio.gather(*(_one(s) for s in universe)) if r]
+    mcap_by_code = {s["code"]: s.get("mcap") for s in universe}
     # 排行榜僅保留面向小計，減少傳輸量
     slim = [{
         "code": r["code"], "name": r["name"], "market": r["market"],
         "close": r["close"], "change": r["change"],
+        "mcap": mcap_by_code.get(r["code"]),
         "total": r["total"], "rating": r["rating"],
         "fundamental": r["dimensions"]["fundamental"]["score"],
         "technical": r["dimensions"]["technical"]["score"],

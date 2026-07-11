@@ -76,6 +76,28 @@ async def fetch_valuations() -> dict[str, dict]:
     return out
 
 
+async def fetch_shares_outstanding() -> dict[str, dict]:
+    """上櫃公司已發行普通股數（用於計算市值）。{code: {shares}}"""
+    key = "tpex:shares"
+    hit = cache.get(key, 24 * 3600)
+    if hit is not None:
+        return hit
+    out: dict[str, dict] = {}
+    try:
+        rows = await _get_json(f"{OPENAPI}/mopsfin_t187ap03_O")
+        for r in rows:
+            k_code = find_key(r, "公司代號") or find_key(r, "Code") or "SecuritiesCompanyCode"
+            k_sh = find_key(r, "已發行普通股") or find_key(r, "IssuedShares")
+            code = str(r.get(k_code, "")).strip()
+            sh = to_num(r.get(k_sh)) if k_sh else None
+            if code and sh:
+                out[code] = {"shares": sh}
+        cache.put(key, out)
+    except Exception:
+        return cache.get(key, 10**9) or {}
+    return out
+
+
 def _parse_tables(data: Any) -> list[dict]:
     """TPEx www 端點常見 {tables:[{fields,data}]} 或直接 {fields,data}。"""
     if isinstance(data, dict):

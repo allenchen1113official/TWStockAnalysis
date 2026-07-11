@@ -42,6 +42,7 @@
 | 三大法人買賣超（近5日） | rwd `/rwd/zh/fund/T86` | www `/www/zh-tw/insti/dailyTrade` | 3 小時 |
 | 融資融券餘額 | rwd `/rwd/zh/marginTrading/MI_MARGN` | www `/www/zh-tw/margin/balance` | 3 小時 |
 | 月營收（YoY） | openapi `/v1/opendata/t187ap05_L` | openapi `/v1/mopsfin_t187ap05_O` | 12 小時 |
+| 已發行普通股數（市值） | openapi `/v1/opendata/t187ap03_L` | openapi `/v1/mopsfin_t187ap03_O` | 24 小時 |
 | 個股歷史K線（~4月） | rwd `/rwd/zh/afterTrading/STOCK_DAY`（按月） | www `/www/zh-tw/afterTrading/tradingStock` | 2 小時 |
 | 大盤指數（相對強弱） | rwd `/rwd/zh/afterTrading/FMTQIK` | 以加權指數為基準 | 2 小時 |
 
@@ -92,7 +93,7 @@
 | GET `/api/search?q=` | 個股搜尋（代號/名稱） | q |
 | GET `/api/score/{code}` | 個股四面向完整評分 | code |
 | GET `/api/kline/{code}` | 歷史K線+MA/KD/MACD/RSI | months(預設4) |
-| GET `/api/rankings` | 排行榜（依成交值取前N檔完整評分） | market=all/twse/tpex, top(預設30) |
+| GET `/api/rankings` | 排行榜完整評分（by=value 依成交值取前 top 檔；by=mcap 依市值取上市前100／上櫃前50，忽略 top，市值=已發行普通股數×收盤價） | market=all/twse/tpex, top(預設30), by=value/mcap |
 | GET `/api/methodology` | 評分方法與權重定義 | — |
 | GET `/` | 前端網頁（靜態） | — |
 

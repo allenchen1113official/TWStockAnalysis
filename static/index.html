@@ -50,6 +50,12 @@
   <!-- 排行榜 -->
   <section id="ranking" class="page">
     <div class="toolbar">
+      <label>選股方式
+        <select id="rk-by">
+          <option value="value">依成交值（活躍股）</option>
+          <option value="mcap">依市值（上市100・上櫃50）</option>
+        </select>
+      </label>
       <label>市場
         <select id="rk-market">
           <option value="all">全部</option>
@@ -63,13 +69,14 @@
         </select>
       </label>
       <button id="btn-rank">產生排行榜</button>
-      <span class="hint">依當日成交值取前 N 檔活躍股完整評分，首次計算需 1–3 分鐘（之後有快取）</span>
+      <span class="hint" id="rk-hint">依當日成交值取前 N 檔活躍股完整評分，首次計算需 1–3 分鐘（之後有快取）</span>
     </div>
     <div id="rk-loading" class="loading hidden">排行榜計算中，請稍候…</div>
     <div id="rk-error" class="error hidden"></div>
     <div class="card"><table id="rk-table" class="hidden">
       <thead><tr>
         <th>#</th><th>代號</th><th>名稱</th><th>市場</th><th>收盤</th><th>漲跌</th>
+        <th class="sortable" data-k="mcap">市值(億)</th>
         <th class="sortable" data-k="total">總分 ▾</th>
         <th class="sortable" data-k="fundamental">基本面</th>
         <th class="sortable" data-k="technical">技術面</th>

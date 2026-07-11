@@ -75,6 +75,28 @@ async def fetch_valuations() -> dict[str, dict]:
     return out
 
 
+async def fetch_shares_outstanding() -> dict[str, dict]:
+    """上市公司已發行普通股數（用於計算市值）。{code: {shares}}"""
+    key = "twse:shares"
+    hit = cache.get(key, 24 * 3600)
+    if hit is not None:
+        return hit
+    out: dict[str, dict] = {}
+    try:
+        rows = await _get_json(f"{OPENAPI}/opendata/t187ap03_L")
+        for r in rows:
+            k_code = find_key(r, "公司代號") or "Code"
+            k_sh = find_key(r, "已發行普通股")
+            code = str(r.get(k_code, "")).strip()
+            sh = to_num(r.get(k_sh)) if k_sh else None
+            if code and sh:
+                out[code] = {"shares": sh}
+        cache.put(key, out)
+    except Exception:
+        return cache.get(key, 10**9) or {}
+    return out
+
+
 async def _fetch_t86_one(day: dt.date) -> Optional[dict[str, dict]]:
     """單日三大法人買賣超（股數）。"""
     try:
