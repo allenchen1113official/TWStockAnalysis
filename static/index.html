@@ -13,6 +13,7 @@
   <nav>
     <button class="tab active" data-tab="dashboard">個股儀表板</button>
     <button class="tab" data-tab="ranking">排行榜</button>
+    <button class="tab" data-tab="daily">每日市值榜</button>
     <button class="tab" data-tab="kline">K線技術圖</button>
     <button class="tab" data-tab="method">評分方法</button>
   </nav>
@@ -78,6 +79,41 @@
         <th>#</th><th>代號</th><th>名稱</th><th>市場</th><th>收盤</th><th>漲跌</th>
         <th class="sortable" data-k="mcap">市值(億)</th>
         <th class="sortable" data-k="total">總分 ▾</th>
+        <th class="sortable" data-k="fundamental">基本面</th>
+        <th class="sortable" data-k="technical">技術面</th>
+        <th class="sortable" data-k="chips">籌碼面</th>
+        <th class="sortable" data-k="sentiment">心理面</th>
+        <th>評等</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </section>
+
+  <!-- 每日市值榜（排程快照） -->
+  <section id="daily" class="page">
+    <div class="toolbar">
+      <label>日期
+        <select id="dl-date"></select>
+      </label>
+      <label>市場
+        <select id="dl-market">
+          <option value="all">全部</option>
+          <option value="twse">上市</option>
+          <option value="tpex">上櫃</option>
+        </select>
+      </label>
+      <button id="btn-dl-gen">立即產生今日榜</button>
+      <span class="hint">每個交易日 18:00（台北時間）自動分析上市市值前 100 大＋上櫃前 50 大並存檔；「立即產生」首次需數分鐘</span>
+    </div>
+    <div id="dl-meta" class="hint"></div>
+    <div id="dl-loading" class="loading hidden">快照載入中…</div>
+    <div id="dl-error" class="error hidden"></div>
+    <div id="dl-empty" class="hint hidden">尚無任何快照。排程將於下一個交易日 18:00 自動產生，或點「立即產生今日榜」。</div>
+    <div class="card"><table id="dl-table" class="hidden">
+      <thead><tr>
+        <th>#</th><th>代號</th><th>名稱</th><th>市場</th><th>收盤</th><th>漲跌</th>
+        <th class="sortable" data-k="mcap">市值(億) ▾</th>
+        <th class="sortable" data-k="total">總分</th>
         <th class="sortable" data-k="fundamental">基本面</th>
         <th class="sortable" data-k="technical">技術面</th>
         <th class="sortable" data-k="chips">籌碼面</th>

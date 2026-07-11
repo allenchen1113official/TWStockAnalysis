@@ -2,7 +2,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app import main
+from app import main, scheduler
 from app.datasources import tpex, twse
 from tests.conftest import make_bars
 
@@ -24,7 +24,8 @@ TPEX_DAILY = {
 
 
 @pytest.fixture(autouse=True)
-def mock_sources(monkeypatch):
+def mock_sources(monkeypatch, tmp_path):
+    monkeypatch.setattr(scheduler, "SNAP_DIR", tmp_path / "snapshots")
     async def twse_daily():
         return TWSE_DAILY
 
@@ -177,6 +178,28 @@ def test_rankings_mcap_quota_twse_top100(monkeypatch):
 
 def test_rankings_invalid_by_rejected():
     assert client.get("/api/rankings", params={"by": "foo"}).status_code == 422
+
+
+def test_snapshots_generate_and_query():
+    assert client.get("/api/snapshots").json()["dates"] == []
+    assert client.get("/api/snapshots/latest").status_code == 404
+
+    g = client.post("/api/snapshots/generate")
+    assert g.status_code == 200
+    assert g.json()["count"] == 3  # mock 資料源共 3 檔
+
+    dates = client.get("/api/snapshots").json()["dates"]
+    assert len(dates) == 1
+    latest = client.get("/api/snapshots/latest").json()
+    assert latest["date"] == dates[0] and len(latest["rows"]) == 3
+    assert all(r["mcap"] is not None for r in latest["rows"])
+    by_date = client.get(f"/api/snapshots/{dates[0]}").json()
+    assert by_date == latest
+
+
+def test_snapshot_date_validation():
+    assert client.get("/api/snapshots/notadate").status_code == 422
+    assert client.get("/api/snapshots/2026-01-01").status_code == 404
 
 
 def test_kline_payload():
