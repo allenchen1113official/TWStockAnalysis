@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>台股四面向評分分析</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand">📊 台股四面向評分分析 <span class="sub">上市 TWSE ・ 上櫃 TPEx</span></div>
+  <nav>
+    <button class="tab active" data-tab="dashboard">個股儀表板</button>
+    <button class="tab" data-tab="ranking">排行榜</button>
+    <button class="tab" data-tab="kline">K線技術圖</button>
+    <button class="tab" data-tab="method">評分方法</button>
+  </nav>
+</header>
+
+<main>
+  <!-- 個股儀表板 -->
+  <section id="dashboard" class="page active">
+    <div class="searchbar">
+      <input id="q" type="text" placeholder="輸入股票代號或名稱，例如 2330 或 台積電" autocomplete="off">
+      <button id="btn-analyze">分析</button>
+      <div id="suggest" class="suggest hidden"></div>
+    </div>
+    <div id="dash-loading" class="loading hidden">資料擷取與評分計算中，首次查詢約 10–30 秒…</div>
+    <div id="dash-error" class="error hidden"></div>
+    <div id="dash-body" class="hidden">
+      <div class="score-header">
+        <div>
+          <h2 id="stock-title"></h2>
+          <div id="stock-price"></div>
+        </div>
+        <div class="total-badge">
+          <div id="total-score"></div>
+          <div id="total-rating"></div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="card"><div id="radar" class="chart"></div></div>
+        <div class="card"><div id="dimbar" class="chart"></div></div>
+      </div>
+      <div id="detail-cards" class="grid4"></div>
+    </div>
+  </section>
+
+  <!-- 排行榜 -->
+  <section id="ranking" class="page">
+    <div class="toolbar">
+      <label>市場
+        <select id="rk-market">
+          <option value="all">全部</option>
+          <option value="twse">上市</option>
+          <option value="tpex">上櫃</option>
+        </select>
+      </label>
+      <label>檔數
+        <select id="rk-top">
+          <option>20</option><option selected>30</option><option>50</option>
+        </select>
+      </label>
+      <button id="btn-rank">產生排行榜</button>
+      <span class="hint">依當日成交值取前 N 檔活躍股完整評分，首次計算需 1–3 分鐘（之後有快取）</span>
+    </div>
+    <div id="rk-loading" class="loading hidden">排行榜計算中，請稍候…</div>
+    <div id="rk-error" class="error hidden"></div>
+    <div class="card"><table id="rk-table" class="hidden">
+      <thead><tr>
+        <th>#</th><th>代號</th><th>名稱</th><th>市場</th><th>收盤</th><th>漲跌</th>
+        <th class="sortable" data-k="total">總分 ▾</th>
+        <th class="sortable" data-k="fundamental">基本面</th>
+        <th class="sortable" data-k="technical">技術面</th>
+        <th class="sortable" data-k="chips">籌碼面</th>
+        <th class="sortable" data-k="sentiment">心理面</th>
+        <th>評等</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </section>
+
+  <!-- K線 -->
+  <section id="kline" class="page">
+    <div class="searchbar">
+      <input id="kq" type="text" placeholder="輸入股票代號，例如 2330">
+      <select id="k-months"><option value="3">3個月</option><option value="4" selected>4個月</option><option value="6">6個月</option><option value="12">12個月</option></select>
+      <button id="btn-kline">載入K線</button>
+    </div>
+    <div id="k-loading" class="loading hidden">K線資料載入中…</div>
+    <div id="k-error" class="error hidden"></div>
+    <div class="card"><div id="kchart" class="chart tall hidden"></div></div>
+  </section>
+
+  <!-- 評分方法 -->
+  <section id="method" class="page">
+    <div id="method-body" class="method"></div>
+  </section>
+</main>
+
+<footer>資料來源：臺灣證券交易所、證券櫃檯買賣中心公開 API。本網站評分為量化研究參考，不構成投資建議。</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>
